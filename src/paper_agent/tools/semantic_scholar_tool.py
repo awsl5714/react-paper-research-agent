@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import logging
+
 import httpx
+
+logger = logging.getLogger(__name__)
 
 S2_API = "https://api.semanticscholar.org/graph/v1/paper/search"
 
@@ -15,9 +19,13 @@ def search_semantic_scholar(query: str, max_results: int = 5) -> list[dict]:
         "fields": "title,authors,abstract,year,citationCount,url,externalIds",
     }
 
-    resp = httpx.get(S2_API, params=params, timeout=30)
-    resp.raise_for_status()
-    data = resp.json()
+    try:
+        resp = httpx.get(S2_API, params=params, timeout=30)
+        resp.raise_for_status()
+        data = resp.json()
+    except httpx.HTTPError as e:
+        logger.warning("Semantic Scholar API request failed: %s", e)
+        return []
 
     results = []
     for paper in data.get("data", []):

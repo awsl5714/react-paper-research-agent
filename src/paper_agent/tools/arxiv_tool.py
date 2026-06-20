@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import logging
 from xml.etree import ElementTree
 
 import httpx
+
+logger = logging.getLogger(__name__)
 
 ARXIV_API = "https://export.arxiv.org/api/query"
 
@@ -19,8 +22,12 @@ def search_arxiv(query: str, max_results: int = 5) -> list[dict]:
         "sortOrder": "descending",
     }
 
-    resp = httpx.get(ARXIV_API, params=params, timeout=30)
-    resp.raise_for_status()
+    try:
+        resp = httpx.get(ARXIV_API, params=params, timeout=30)
+        resp.raise_for_status()
+    except httpx.HTTPError as e:
+        logger.warning("arXiv API request failed: %s", e)
+        return []
 
     ns = {"atom": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom"}
     root = ElementTree.fromstring(resp.text)
