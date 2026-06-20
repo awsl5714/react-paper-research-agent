@@ -118,18 +118,25 @@ def create_agent(config: AgentConfig | None = None) -> StateGraph:
             )
             for r in results
         ]
-        return {"collected_papers": state.collected_papers + new_papers}
+        deduplicated = _deduplicate_papers(state.collected_papers, new_papers)
+        return {"collected_papers": state.collected_papers + deduplicated}
+
+    def _normalize_title(title: str) -> str:
+        """Normalize title for deduplication: lowercase, collapse whitespace."""
+        import re as _re
+        return _re.sub(r"\s+", " ", title.lower().strip())
 
     def _deduplicate_papers(
         existing: list[PaperInfo], new: list[PaperInfo]
     ) -> list[PaperInfo]:
-        """Deduplicate papers by title similarity."""
-        existing_titles = {p.title.lower().strip() for p in existing}
+        """Deduplicate papers by normalized title."""
+        existing_titles = {_normalize_title(p.title) for p in existing}
         unique = []
         for p in new:
-            if p.title.lower().strip() not in existing_titles:
+            key = _normalize_title(p.title)
+            if key not in existing_titles:
                 unique.append(p)
-                existing_titles.add(p.title.lower().strip())
+                existing_titles.add(key)
         return unique
 
     def search_s2_node(state: AgentState) -> dict:
