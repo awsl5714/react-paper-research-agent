@@ -27,6 +27,8 @@ class AgentState(BaseModel):
     collected_papers: list[PaperInfo] = Field(default_factory=list)
     summaries: list[str] = Field(default_factory=list)
     current_action: str = ""
+    action_input: str = ""
     iteration: int = 0
+    papers_summarized: int = 0
     should_stop: bool = False
     final_report: str = ""

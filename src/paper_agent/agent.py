@@ -94,23 +94,17 @@ def create_agent(config: AgentConfig | None = None) -> StateGraph:
         logger.info("Thought: %s", parsed.get("thought", ""))
         logger.info("Action: %s", action)
 
+        action_input = parsed.get("action_input", "")
+
         return {
             "current_action": action,
+            "action_input": action_input,
             "iteration": state.iteration + 1,
         }
 
     def search_arxiv_node(state: AgentState) -> dict:
         """Search arXiv for papers."""
-        query = state.research_question if not state.plan else state.research_question
-        lines = state.plan.strip().split("\n")
-        search_idx = min(state.iteration, len(lines) - 1)
-        for line in lines:
-            stripped = line.strip().lstrip("0123456789.-) ")
-            if stripped and search_idx == 0:
-                query = stripped
-                break
-            if stripped:
-                search_idx -= 1
+        query = state.action_input if state.action_input else state.research_question
 
         results = search_arxiv(query, max_results=config.arxiv_max_results)
         new_papers = [
@@ -128,7 +122,7 @@ def create_agent(config: AgentConfig | None = None) -> StateGraph:
 
     def search_s2_node(state: AgentState) -> dict:
         """Search Semantic Scholar for papers."""
-        query = state.research_question
+        query = state.action_input if state.action_input else state.research_question
         results = search_semantic_scholar(query, max_results=config.semantic_scholar_max_results)
         new_papers = [
             PaperInfo(
@@ -145,7 +139,7 @@ def create_agent(config: AgentConfig | None = None) -> StateGraph:
 
     def summarize_node(state: AgentState) -> dict:
         """Summarize collected papers."""
-        unsummarized = state.collected_papers[len(state.summaries):]
+        unsummarized = state.collected_papers[state.papers_summarized:]
         if not unsummarized:
             return {}
 
@@ -165,7 +159,10 @@ def create_agent(config: AgentConfig | None = None) -> StateGraph:
             "You are an academic paper summarization assistant.",
             prompt,
         )
-        return {"summaries": state.summaries + [summary]}
+        return {
+            "summaries": state.summaries + [summary],
+            "papers_summarized": state.papers_summarized + len(batch),
+        }
 
     def report_node(state: AgentState) -> dict:
         """Generate the final markdown report."""
