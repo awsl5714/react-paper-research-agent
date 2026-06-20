@@ -120,6 +120,18 @@ def create_agent(config: AgentConfig | None = None) -> StateGraph:
         ]
         return {"collected_papers": state.collected_papers + new_papers}
 
+    def _deduplicate_papers(
+        existing: list[PaperInfo], new: list[PaperInfo]
+    ) -> list[PaperInfo]:
+        """Deduplicate papers by title similarity."""
+        existing_titles = {p.title.lower().strip() for p in existing}
+        unique = []
+        for p in new:
+            if p.title.lower().strip() not in existing_titles:
+                unique.append(p)
+                existing_titles.add(p.title.lower().strip())
+        return unique
+
     def search_s2_node(state: AgentState) -> dict:
         """Search Semantic Scholar for papers."""
         query = state.action_input if state.action_input else state.research_question
@@ -135,7 +147,8 @@ def create_agent(config: AgentConfig | None = None) -> StateGraph:
             )
             for r in results
         ]
-        return {"collected_papers": state.collected_papers + new_papers}
+        deduplicated = _deduplicate_papers(state.collected_papers, new_papers)
+        return {"collected_papers": state.collected_papers + deduplicated}
 
     def summarize_node(state: AgentState) -> dict:
         """Summarize collected papers."""
